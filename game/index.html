@@ -38,7 +38,11 @@ const player={x:330,y:330,a:0,speed:0,inCar:false};
 const car={x:390,y:330,a:0};
 const keys={};let cash=250,delivered=0,started=false;
 const packages=[{x:920,y:420},{x:1710,y:940},{x:540,y:1450}];let target=0;
-const colors=['#52616a','#665b58','#4c6259','#6b626f','#716b55'];
+const colors=['#59636a','#665b58','#4c6259','#6b626f','#716b55'];
+const traffic=[];
+for(let i=0;i<18;i++){const vertical=i%2===0;traffic.push({x:vertical?Math.floor(i/2)*240+43:Math.random()*world.w,y:vertical?Math.random()*world.h:Math.floor(i/2)*240+43,a:vertical?Math.PI/2:0,speed:1.1+Math.random()*1.1,color:['#c84f42','#d6d8dc','#d5a43c','#4e82a6','#292f35'][i%5],vertical})}
+const greenery=[];
+for(let x=world.road+12;x<world.w;x+=world.block)for(let y=world.road+12;y<world.h;y+=world.block){for(let k=0;k<3;k++)greenery.push({x:x+18+((k*53)%95),y:y+20+((k*71)%95),r:7+(k%3)*2})}
 function setCash(){document.getElementById('cash').textContent='$'+cash}
 function down(k,v){keys[k]=v}
 ['up','down','left','right','boost'].forEach(id=>{const el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();down(id,true);el.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,()=>down(id,false)))});
@@ -64,19 +68,32 @@ if(player.inCar){
 player.x=Math.max(30,Math.min(world.w-30,player.x));player.y=Math.max(30,Math.min(world.h-30,player.y));
 if(Math.hypot(player.x-packages[target].x,player.y-packages[target].y)<45){cash+=150;delivered++;target=(target+1)%packages.length;setCash();document.getElementById('missionText').textContent='Package delivered! +$150. Head to the next green marker.';if(delivered===3){document.querySelector('#mission strong').textContent='CITY RUNNER';document.getElementById('missionText').textContent='Nice work! Keep exploring and collect more delivery jobs.'}}
 }
-function drawBuilding(x,y,w,h,i){ctx.fillStyle='#0005';ctx.fillRect(x+8,y+10,w,h);ctx.fillStyle=colors[i%colors.length];ctx.fillRect(x,y,w,h);ctx.fillStyle='#ffffff16';for(let a=x+18;a<x+w-12;a+=34)for(let b=y+18;b<y+h-10;b+=34)ctx.fillRect(a,b,13,12);ctx.fillStyle='#ffffff18';ctx.fillRect(x+8,y+8,w-16,5)}
-function drawCar(x,y,a,color){ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.fillStyle='#0007';ctx.fillRect(-20,-10,44,25);ctx.fillStyle=color;ctx.fillRect(-22,-12,44,24);ctx.fillStyle='#b9e3e8';ctx.fillRect(-9,-9,16,18);ctx.fillStyle='#ffe9a6';ctx.fillRect(17,-9,4,5);ctx.fillRect(17,4,4,5);ctx.restore()}
+function drawBuilding(x,y,w,h,i){
+ctx.fillStyle='#0007';ctx.fillRect(x+9,y+12,w,h);ctx.fillStyle='#777d7c';ctx.fillRect(x-5,y-5,w+10,h+10);
+ctx.fillStyle=colors[i%colors.length];ctx.fillRect(x,y,w,h);ctx.fillStyle='#ffffff20';ctx.fillRect(x+5,y+5,w-10,7);
+ctx.fillStyle='#17232a';for(let a=x+14;a<x+w-10;a+=29)for(let b=y+18;b<y+h-10;b+=31){ctx.fillRect(a,b,15,13);ctx.fillStyle='#ffffff20';ctx.fillRect(a+2,b+2,11,2);ctx.fillStyle='#17232a'}
+ctx.fillStyle='#30383b';ctx.fillRect(x+w*.62,y+h*.60,22,18);ctx.fillStyle='#9ca5a0';ctx.fillRect(x+w*.65,y+h*.63,16,12);ctx.fillStyle='#ffffff12';ctx.fillRect(x+10,y+h-8,w-20,3)
+}
+function drawCar(x,y,a,color){
+ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.fillStyle='#0008';ctx.fillRect(-20,-10,45,26);
+ctx.fillStyle='#101417';ctx.fillRect(-17,-14,10,5);ctx.fillRect(9,-14,10,5);ctx.fillRect(-17,9,10,5);ctx.fillRect(9,9,10,5);
+ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(-23,-11,46,22,6);ctx.fill();ctx.fillStyle='#a9c6cf';ctx.beginPath();ctx.roundRect(-9,-8,19,16,3);ctx.fill();
+ctx.strokeStyle='#ffffff55';ctx.lineWidth=1;ctx.strokeRect(-7,-7,15,14);ctx.fillStyle='#fff1bd';ctx.fillRect(19,-7,3,5);ctx.fillRect(19,3,3,5);ctx.fillStyle='#c83c32';ctx.fillRect(-23,-7,3,5);ctx.fillRect(-23,3,3,5);ctx.restore()
+}
 function render(){
 ctx.clearRect(0,0,W,H);let camX=Math.max(0,Math.min(world.w-W,player.x-W/2)),camY=Math.max(0,Math.min(world.h-H,player.y-H/2));
 ctx.save();ctx.translate(-camX,-camY);
 ctx.fillStyle='#263d37';ctx.fillRect(0,0,world.w,world.h);
-for(let x=0;x<world.w;x+=world.block){ctx.fillStyle='#3d4549';ctx.fillRect(x,0,world.road,world.h);ctx.strokeStyle='#d8d1a533';ctx.setLineDash([22,24]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+world.road/2,0);ctx.lineTo(x+world.road/2,world.h);ctx.stroke();ctx.setLineDash([])}
-for(let y=0;y<world.h;y+=world.block){ctx.fillStyle='#3d4549';ctx.fillRect(0,y,world.w,world.road);ctx.strokeStyle='#d8d1a533';ctx.setLineDash([22,24]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,y+world.road/2);ctx.lineTo(world.w,y+world.road/2);ctx.stroke();ctx.setLineDash([])}
+for(let x=0;x<world.w;x+=world.block){ctx.fillStyle='#777d79';ctx.fillRect(x-5,0,world.road+10,world.h);ctx.fillStyle='#343b40';ctx.fillRect(x,0,world.road,world.h);ctx.fillStyle='#4b5255';ctx.fillRect(x+5,0,world.road-10,world.h);ctx.strokeStyle='#e7dca044';ctx.setLineDash([18,20]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+world.road/2,0);ctx.lineTo(x+world.road/2,world.h);ctx.stroke();ctx.setLineDash([]);for(let yy=world.road;yy<world.h;yy+=world.block){ctx.fillStyle='#ffffff70';for(let n=0;n<5;n++)ctx.fillRect(x+8+n*14,yy+4,8,3)}}
+for(let y=0;y<world.h;y+=world.block){ctx.fillStyle='#777d79';ctx.fillRect(0,y-5,world.w,world.road+10);ctx.fillStyle='#343b40';ctx.fillRect(0,y,world.w,world.road);ctx.fillStyle='#4b5255';ctx.fillRect(0,y+5,world.w,world.road-10);ctx.strokeStyle='#e7dca044';ctx.setLineDash([18,20]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,y+world.road/2);ctx.lineTo(world.w,y+world.road/2);ctx.stroke();ctx.setLineDash([]);for(let xx=world.road;xx<world.w;xx+=world.block){ctx.fillStyle='#ffffff70';for(let n=0;n<5;n++)ctx.fillRect(xx+4,y+8+n*14,3,8)}}
 for(let x=world.road+18;x<world.w;x+=world.block)for(let y=world.road+18;y<world.h;y+=world.block)drawBuilding(x,y,world.block-world.road-36,world.block-world.road-36,Math.floor(x/240+y/240));
+for(const t of greenery){ctx.fillStyle='#0005';ctx.beginPath();ctx.arc(t.x+3,t.y+5,t.r+2,0,Math.PI*2);ctx.fill();ctx.fillStyle='#315c3d';ctx.beginPath();ctx.arc(t.x,t.y,t.r+3,0,Math.PI*2);ctx.fill();ctx.fillStyle='#528454';ctx.beginPath();ctx.arc(t.x-2,t.y-3,t.r,0,Math.PI*2);ctx.fill()}
+for(const v of traffic){if(v.vertical)v.y=(v.y+v.speed)%world.h;else v.x=(v.x+v.speed)%world.w;drawCar(v.x,v.y,v.a,v.color)}
 for(let i=0;i<packages.length;i++){let p=packages[i];if(i===target){let pulse=10+Math.sin(Date.now()/180)*4;ctx.strokeStyle='#9dfc70';ctx.lineWidth=4;ctx.beginPath();ctx.arc(p.x,p.y,pulse+12,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#9dfc70';ctx.beginPath();ctx.arc(p.x,p.y,9,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 13px system-ui';ctx.fillText('JOB',p.x-13,p.y-25)}}
 drawCar(car.x,car.y,car.a,'#d9e2e8');
 if(!player.inCar){ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.a);ctx.fillStyle='#101820';ctx.beginPath();ctx.arc(0,0,10,0,Math.PI*2);ctx.fill();ctx.fillStyle='#9dfc70';ctx.fillRect(2,-5,12,10);ctx.restore()}
 ctx.restore();
+const vignette=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.25,W/2,H/2,Math.max(W,H)*.72);vignette.addColorStop(0,'#00000000');vignette.addColorStop(1,'#07101855');ctx.fillStyle=vignette;ctx.fillRect(0,0,W,H);
 document.getElementById('mode').textContent=player.inCar?'DRIVING':'ON FOOT';
 document.getElementById('interact').textContent=player.inCar?'EXIT CAR':'ENTER CAR';
 document.getElementById('hint').textContent=player.inCar?'Use arrows to drive • Hold SPRINT for a boost':nearCar()?'Tap ENTER CAR to drive':'Walk to your car and tap ENTER CAR';
