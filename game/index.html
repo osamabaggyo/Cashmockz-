@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#10151b"><title>Metro Hustle — City Game</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10151b;color:#fff;font-family:system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;top:env(safe-area-inset-top,10px);left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.pill{background:#111b;border:1px solid #ffffff24;border-radius:14px;padding:8px 12px;backdrop-filter:blur(8px);font-size:12px;box-shadow:0 4px 18px #0005}.pill b{display:block;font-size:16px}
+#mission{position:fixed;top:70px;left:12px;max-width:230px;background:#111d;border:1px solid #ffffff24;border-radius:14px;padding:10px 13px;font-size:12px;line-height:1.4;pointer-events:none}
+#mission strong{color:#9dfc70;display:block;font-size:13px;margin-bottom:3px}
+.controls{position:fixed;inset:auto 0 max(16px,env(safe-area-inset-bottom)) 0;display:flex;justify-content:space-between;align-items:end;padding:0 16px;pointer-events:none}
+.pad{display:grid;grid-template-columns:58px 58px 58px;grid-template-rows:58px 58px;gap:6px;pointer-events:auto}
+.ctrl,.action{border:1px solid #ffffff40;background:#111c;color:#fff;border-radius:17px;font-size:21px;font-weight:800;backdrop-filter:blur(8px);box-shadow:0 5px 16px #0006;touch-action:none}
+.ctrl:active,.action:active{background:#9dfc70;color:#10200c}
+#up{grid-column:2}#left{grid-column:1;grid-row:2}#down{grid-column:2;grid-row:2}#right{grid-column:3;grid-row:2}
+.actions{display:flex;flex-direction:column;gap:9px;pointer-events:auto;align-items:end}.action{font-size:12px;min-width:88px;padding:14px 12px}.action.primary{background:#9dfc70;color:#10200c;border-color:#9dfc70}
+#hint{position:fixed;bottom:142px;left:50%;transform:translateX(-50%);background:#101a;border:1px solid #ffffff25;border-radius:99px;padding:8px 13px;font-size:11px;white-space:nowrap;pointer-events:none}
+#start{position:fixed;inset:0;background:linear-gradient(#071019b8,#071019e8);display:flex;align-items:center;justify-content:center;padding:24px}
+.panel{max-width:390px;width:100%;background:#151e27;border:1px solid #ffffff24;border-radius:24px;padding:26px;box-shadow:0 20px 60px #0009}.logo{font-size:12px;letter-spacing:3px;color:#9dfc70;font-weight:900}.panel h1{font-size:34px;line-height:1;margin:10px 0}.panel p{color:#c3ccd4;font-size:14px;line-height:1.5}.panel button{width:100%;border:0;border-radius:14px;background:#9dfc70;color:#10200c;font-weight:900;font-size:16px;padding:15px;margin-top:10px}
+@media(min-width:800px){.pad{grid-template-columns:68px 68px 68px;grid-template-rows:68px 68px}.ctrl{font-size:25px}.action{font-size:14px;min-width:110px}}
+</style></head>
+<body>
+<canvas id="game"></canvas>
+<div class="hud"><div class="pill">CASH<b id="cash">$250</b></div><div class="pill">CITY<b>METRO BAY</b></div><div class="pill">MODE<b id="mode">ON FOOT</b></div></div>
+<div id="mission"><strong>FIRST DAY OUT</strong><span id="missionText">Find the green marker and collect your first package.</span></div>
+<div id="hint">Walk to your car and tap ENTER CAR</div>
+<div class="controls"><div class="pad"><button class="ctrl" id="up">▲</button><button class="ctrl" id="left">◀</button><button class="ctrl" id="down">▼</button><button class="ctrl" id="right">▶</button></div><div class="actions"><button class="action" id="interact">ENTER CAR</button><button class="action primary" id="boost">SPRINT</button></div></div>
+<div id="start"><div class="panel"><div class="logo">METRO BAY • OPEN CITY</div><h1>METRO<br>HUSTLE</h1><p>Explore the city, cruise around, and complete quick delivery jobs to earn cash. A mini open-world driving game built for your phone.</p><p><b>How to play:</b> Use the arrows to move. Walk up to your car and tap ENTER CAR. Follow the green marker to complete your first job.</p><button id="play">START GAME</button></div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W=innerWidth,H=innerHeight,dpr=Math.min(devicePixelRatio||1,2);
+function resize(){W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+const world={w:2400,h:1800,road:86,block:240};
+const player={x:330,y:330,a:0,speed:0,inCar:false};
+const car={x:390,y:330,a:0};
+const keys={};let cash=250,delivered=0,started=false;
+const packages=[{x:920,y:420},{x:1710,y:940},{x:540,y:1450}];let target=0;
+const colors=['#52616a','#665b58','#4c6259','#6b626f','#716b55'];
+function setCash(){document.getElementById('cash').textContent='$'+cash}
+function down(k,v){keys[k]=v}
+['up','down','left','right','boost'].forEach(id=>{const el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();down(id,true);el.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,()=>down(id,false)))});
+addEventListener('keydown',e=>{if(['ArrowUp','w','W'].includes(e.key))keys.up=true;if(['ArrowDown','s','S'].includes(e.key))keys.down=true;if(['ArrowLeft','a','A'].includes(e.key))keys.left=true;if(['ArrowRight','d','D'].includes(e.key))keys.right=true;if(e.key==='Shift')keys.boost=true});
+addEventListener('keyup',e=>{if(['ArrowUp','w','W'].includes(e.key))keys.up=false;if(['ArrowDown','s','S'].includes(e.key))keys.down=false;if(['ArrowLeft','a','A'].includes(e.key))keys.left=false;if(['ArrowRight','d','D'].includes(e.key))keys.right=false;if(e.key==='Shift')keys.boost=false});
+function nearCar(){let p=player;return Math.hypot(p.x-car.x,p.y-car.y)<85}
+document.getElementById('interact').addEventListener('pointerdown',e=>{e.preventDefault();if(!started)return;if(player.inCar){player.inCar=false;player.x=car.x+48;player.y=car.y+10;player.speed=0}else if(nearCar()){player.inCar=true;player.x=car.x;player.y=car.y}});
+document.getElementById('play').onclick=()=>{started=true;document.getElementById('start').style.display='none'};
+function roadAt(x,y){let gx=((x%world.block)+world.block)%world.block,gy=((y%world.block)+world.block)%world.block;return gx<world.road||gy<world.road}
+function blocked(x,y){let gx=((x%world.block)+world.block)%world.block,gy=((y%world.block)+world.block)%world.block;return gx>world.road+8&&gy>world.road+8}
+function move(){
+let obj=player;
+if(player.inCar){
+ if(keys.up)player.speed=Math.min(player.speed+.18,keys.boost?7:5);else if(keys.down)player.speed=Math.max(player.speed-.2,-2.5);else player.speed*=.96;
+ if(keys.left)player.a-=.045*(Math.abs(player.speed)/3+.3);if(keys.right)player.a+=.045*(Math.abs(player.speed)/3+.3);
+ let nx=car.x+Math.cos(player.a)*player.speed,ny=car.y+Math.sin(player.a)*player.speed;
+ if(!blocked(nx,ny)){car.x=nx;car.y=ny}else player.speed*=-.25;
+ car.a=player.a;player.x=car.x;player.y=car.y;
+}else{
+ let dx=0,dy=0;if(keys.up)dy--;if(keys.down)dy++;if(keys.left)dx--;if(keys.right)dx++;
+ if(dx||dy){let l=Math.hypot(dx,dy);dx/=l;dy/=l;let sp=keys.boost?3.5:2.3;let nx=player.x+dx*sp,ny=player.y+dy*sp;if(!blocked(nx,ny)){player.x=nx;player.y=ny}player.a=Math.atan2(dy,dx)}
+}
+player.x=Math.max(30,Math.min(world.w-30,player.x));player.y=Math.max(30,Math.min(world.h-30,player.y));
+if(Math.hypot(player.x-packages[target].x,player.y-packages[target].y)<45){cash+=150;delivered++;target=(target+1)%packages.length;setCash();document.getElementById('missionText').textContent='Package delivered! +$150. Head to the next green marker.';if(delivered===3){document.querySelector('#mission strong').textContent='CITY RUNNER';document.getElementById('missionText').textContent='Nice work! Keep exploring and collect more delivery jobs.'}}
+}
+function drawBuilding(x,y,w,h,i){ctx.fillStyle='#0005';ctx.fillRect(x+8,y+10,w,h);ctx.fillStyle=colors[i%colors.length];ctx.fillRect(x,y,w,h);ctx.fillStyle='#ffffff16';for(let a=x+18;a<x+w-12;a+=34)for(let b=y+18;b<y+h-10;b+=34)ctx.fillRect(a,b,13,12);ctx.fillStyle='#ffffff18';ctx.fillRect(x+8,y+8,w-16,5)}
+function drawCar(x,y,a,color){ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.fillStyle='#0007';ctx.fillRect(-20,-10,44,25);ctx.fillStyle=color;ctx.fillRect(-22,-12,44,24);ctx.fillStyle='#b9e3e8';ctx.fillRect(-9,-9,16,18);ctx.fillStyle='#ffe9a6';ctx.fillRect(17,-9,4,5);ctx.fillRect(17,4,4,5);ctx.restore()}
+function render(){
+ctx.clearRect(0,0,W,H);let camX=Math.max(0,Math.min(world.w-W,player.x-W/2)),camY=Math.max(0,Math.min(world.h-H,player.y-H/2));
+ctx.save();ctx.translate(-camX,-camY);
+ctx.fillStyle='#263d37';ctx.fillRect(0,0,world.w,world.h);
+for(let x=0;x<world.w;x+=world.block){ctx.fillStyle='#3d4549';ctx.fillRect(x,0,world.road,world.h);ctx.strokeStyle='#d8d1a533';ctx.setLineDash([22,24]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+world.road/2,0);ctx.lineTo(x+world.road/2,world.h);ctx.stroke();ctx.setLineDash([])}
+for(let y=0;y<world.h;y+=world.block){ctx.fillStyle='#3d4549';ctx.fillRect(0,y,world.w,world.road);ctx.strokeStyle='#d8d1a533';ctx.setLineDash([22,24]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,y+world.road/2);ctx.lineTo(world.w,y+world.road/2);ctx.stroke();ctx.setLineDash([])}
+for(let x=world.road+18;x<world.w;x+=world.block)for(let y=world.road+18;y<world.h;y+=world.block)drawBuilding(x,y,world.block-world.road-36,world.block-world.road-36,Math.floor(x/240+y/240));
+for(let i=0;i<packages.length;i++){let p=packages[i];if(i===target){let pulse=10+Math.sin(Date.now()/180)*4;ctx.strokeStyle='#9dfc70';ctx.lineWidth=4;ctx.beginPath();ctx.arc(p.x,p.y,pulse+12,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#9dfc70';ctx.beginPath();ctx.arc(p.x,p.y,9,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 13px system-ui';ctx.fillText('JOB',p.x-13,p.y-25)}}
+drawCar(car.x,car.y,car.a,'#d9e2e8');
+if(!player.inCar){ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.a);ctx.fillStyle='#101820';ctx.beginPath();ctx.arc(0,0,10,0,Math.PI*2);ctx.fill();ctx.fillStyle='#9dfc70';ctx.fillRect(2,-5,12,10);ctx.restore()}
+ctx.restore();
+document.getElementById('mode').textContent=player.inCar?'DRIVING':'ON FOOT';
+document.getElementById('interact').textContent=player.inCar?'EXIT CAR':'ENTER CAR';
+document.getElementById('hint').textContent=player.inCar?'Use arrows to drive • Hold SPRINT for a boost':nearCar()?'Tap ENTER CAR to drive':'Walk to your car and tap ENTER CAR';
+}
+function loop(){if(started)move();render();requestAnimationFrame(loop)}loop();
+})();
+</script></body></html>
